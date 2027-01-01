@@ -22,8 +22,9 @@
 
   /* Every jump gets the same signals: p is how far you have pulled, d the same in pixels, s is 1 going on and -1 going back */
 
-  /* the next page's own heading, laid over the colour exactly where it will be. When the colour leaves, nothing in the words moves */
-  const heading = (c, s) => { const h = s > 0 && c.next && $('header', c.next); if (!h) return null; const r = h.getBoundingClientRect(), k = h.cloneNode(true); k.classList.add('jp-ghost'); k.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px`; c.fx.append(k); return k; };
+  /* the next page's own heading, drawn inside the colour exactly where it will be. It is cut to the same shape as the colour, so
+     any spot shows either this copy or the real one, never both. box carries the next page's classes, so it's styled the same */
+  const heading = (c, s, into) => { const h = s > 0 && c.next && $('header', c.next); if (!h) return null; const r = h.getBoundingClientRect(), k = h.cloneNode(true); k.classList.add('jp-ghost'); k.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px`; const box = el('<div></div>'); box.className = [...c.next.classList].filter(n => !/^(page|jp-.*)$/.test(n)).join(' '); box.append(k); into.append(box); return k; };
   const appear = (k, delay) => k?.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 340, delay, easing: OUT, fill: 'both' });
   const stops = (c, s) => s > 0 ? [$('.endstop', c.cur), $('.tstop', c.next || c.cur)] : [$('.tstop', c.cur), $('.endstop', c.prev || c.cur)], far = (x, y) => Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 20, mid = e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width / 2]; };
 
@@ -36,7 +37,7 @@
           hold.style.transform = `translate(${x - 120}px,${y - 148}px) scale(${k})`; txt.style.opacity = clamp((q - .42) / .3, 0, 1); txt.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px) scale(${k / BIG})`; },
         async commit(v, s) {
           const [x, y, k] = last, r0 = R0 * k, F = far(x, y), q = release(F - r0, v * 1.4, 11, 1 - 1e-4); fl.style.opacity = 1; hold.style.opacity = 0; txt.animate([{ opacity: txt.style.opacity, transform: txt.style.transform }, { opacity: 0, transform: txt.style.transform + ' scale(1.25)' }], { duration: 170, easing: 'ease-out', fill: 'forwards' });
-          const g = heading(c, s); appear(g, 210); await fl.animate(q.at(e => ({ clipPath: `circle(${lerp(r0, F, Math.min(1, e))}px at ${x}px ${y}px)` })), { duration: q.ms * .74, easing: 'linear', fill: 'forwards' }).finished; (s > 0 ? c.nextL : c.prevL).style.visibility = 'visible'; await wait(g ? 130 : 40);
+          const g = heading(c, s, fl), rise = appear(g, 210); await fl.animate(q.at(e => ({ clipPath: `circle(${lerp(r0, F, Math.min(1, e))}px at ${x}px ${y}px)` })), { duration: q.ms * .74, easing: 'linear', fill: 'forwards' }).finished; (s > 0 ? c.nextL : c.prevL).style.visibility = 'visible'; await wait(g ? 130 : 40); /* once the words are still, they and the orange become one picture, so its edge cuts through them cleanly. Anything under full opacity does that; this is too little to see */ if (rise) { await rise.finished; rise.cancel(); fl.style.opacity = .996; }
           const [tx, ty, tr] = mid(stops(c, s)[1]); await fl.animate([{ clipPath: `circle(${far(tx, ty)}px at ${tx}px ${ty}px)` }, { clipPath: `circle(${tr}px at ${tx}px ${ty}px)` }], { duration: 700, easing: 'cubic-bezier(.6,0,.1,1)', fill: 'forwards' }).finished; },
         /* the stop he grew from is hidden while it travels. Put it back, or it's still missing when you return to that lesson */
         off() { show(src, true); } }; } });
